@@ -1,46 +1,70 @@
 
-const Database = require("better-sqlite3");
+const mongoose = require("mongoose");
 
-const db = new Database("tasks.db");
-
-// Create users table
-db.prepare(`
-    CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        email TEXT UNIQUE NOT NULL,
-        password TEXT NOT NULL
-    )
-`).run();
-
-// Create tasks table
-db.prepare(`
-    CREATE TABLE IF NOT EXISTS tasks (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        title TEXT NOT NULL,
-        description TEXT,
-        due_date TEXT,
-        status TEXT DEFAULT 'Pending',
-        priority TEXT NOT NULL DEFAULT 'Medium',
-        FOREIGN KEY (user_id) REFERENCES users(id)
-    )
-`).run();
-
-// Add priority column to existing database
-try {
-    db.prepare(`
-        ALTER TABLE tasks
-        ADD COLUMN priority TEXT NOT NULL DEFAULT 'Medium'
-    `).run();
-
-    console.log("Priority column added successfully!");
-} catch (error) {
-    if (!error.message.includes("duplicate column name")) {
-        throw error;
+// User Schema
+const userSchema = new mongoose.Schema({
+    name: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    email: {
+        type: String,
+        required: true,
+        unique: true,
+        lowercase: true,
+        trim: true
+    },
+    password: {
+        type: String,
+        required: true
     }
+});
+
+// Task Schema
+const taskSchema = new mongoose.Schema({
+    user_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        required: true
+    },
+    title: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    description: {
+        type: String,
+        default: ""
+    },
+    due_date: {
+        type: String,
+        default: ""
+    },
+    status: {
+        type: String,
+        default: "Pending"
+    },
+    priority: {
+        type: String,
+        enum: ["High", "Medium", "Low"],
+        default: "Medium"
+    }
+}, {
+    timestamps: true
+});
+
+const User = mongoose.model("User", userSchema);
+const Task = mongoose.model("Task", taskSchema);
+
+// Connect to MongoDB
+async function connectDB() {
+    await mongoose.connect(process.env.MONGODB_URI);
+    console.log("MongoDB connected successfully!");
 }
 
-console.log("Database connected successfully!");
-
-module.exports = db;
+module.exports = {
+    connectDB,
+    User,
+    Task
+};
